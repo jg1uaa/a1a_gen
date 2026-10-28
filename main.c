@@ -65,14 +65,14 @@ int main(int argc, char *argv[])
 {
 	int ch;
 	size_t n;
-	double d;
+	double d, charspace_ms;
 	int quiet = -1;
 
 	initialize_random_generator();
 	setlocale(LC_CTYPE, "C.UTF-8"); /* UTF-8 locale required */
 
 	while ((ch = getopt(argc, argv,
-			    "i:o:r:c:t:T:v:f:w:d:p:H:W:C:q:nI:J:")) != -1) {
+			    "i:o:r:c:t:T:v:f:w:d:p:H:W:C:q:nI:J:U:")) != -1) {
 		switch (ch) {
 		case 'i': par.infile = optarg; break;
 		case 'o': par.outfile = optarg; break;
@@ -98,8 +98,17 @@ int main(int argc, char *argv[])
 			par.ignore_char[(n == (size_t)-1) ? 0 : n] = L'\0';
 			break;
 		case 'J': par.jitter = get_value(optarg); break;
+		case 'U':
+			if ((d = get_value(optarg)) > 0) {
+				par.charspace_ratio = 0;
+				charspace_ms = d;
+			}
+			break;
 		}
 	}
+
+	if (par.charspace_ratio == 0 && par.dot_usec)
+		par.charspace_ratio = (charspace_ms * 1000) / par.dot_usec;
 
 	if (par.infile == NULL || par.outfile == NULL ||
 	    par.sample_freq < 8000 || par.channels < 1 || par.channels > 2 ||
