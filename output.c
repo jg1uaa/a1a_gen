@@ -14,6 +14,7 @@ static struct params *ppar;
 
 static double (*wave)(int, int);
 static void *(*fill)(void *, short);
+static void *(*ramp)(void *, double);
 static bool format_bigendian;
 static bool format_16bit;
 static int64_t samples_counter;
@@ -165,6 +166,59 @@ static void alloc_tone(bool on, int64_t usec, int64_t *bufsize, int64_t *samples
 	}
 }
 
+static void *ramp_u8(void *buf, double ratio)
+{
+	int i;
+	int8_t s;
+	uint8_t *p = buf;
+
+	for (i = 0; i < ppar->channels; i++) {
+		s = *p ^ 0x80;
+		s *= ratio;
+		*p++ = s ^ 0x80;
+	}
+
+	return p;
+}
+
+static void *ramp_s16(void *buf, double ratio)
+{
+	int i;
+	short s;
+	short *p = buf;
+
+	for (i = 0; i < ppar->channels; i++) {
+		s = format_bigendian ? be16toh(*p) : le16toh(*p);
+		s *= ratio;
+		*p++ = format_bigendian ? htobe16(s) : htole16(s);
+	}
+
+	return p;
+}
+
+static void add_ramp(void *buf, int64_t bufsize, int64_t samples)
+{
+	uint64_t i, ramp_samples, ramp_bufsize;
+	void *p_top, *p_bottom;
+	double r;
+
+	calc_bufsize(ppar->ramp_usec, &ramp_samples, &ramp_bufsize);
+
+	/* need enough samples */
+	if (samples < ramp_samples * 3)
+		return;
+
+	p_top = buf;
+	p_bottom = buf + bufsize - ramp_bufsize;
+
+	for (i = 0; i < ramp_samples; i++) {
+		r = (double)i / ramp_samples;
+		r = (1.0 - cos(M_PI * r)) / 2.0; // raised-cosine
+		p_top = (*ramp)(p_top, r);
+		p_bottom = (*ramp)(p_bottom, 1 - r);
+	}
+}
+
 static void play_tone(bool on, int64_t usec)
 {
 	int64_t bufsize, samples;
@@ -176,6 +230,9 @@ static void play_tone(bool on, int64_t usec)
 		memcpy(alt_buf, buf, bufsize);
 		buf = alt_buf;
 	}
+
+	if (ppar->ramp_usec)
+		add_ramp(buf, bufsize, samples);
 
 	fwrite(buf, bufsize, 1, fp);
 	samples_counter += samples;
@@ -233,6 +290,7 @@ int output_init(struct params *par)
 	}
 
 	fill = format_16bit ? fill_s16 : fill_u8;
+	ramp = format_16bit ? ramp_s16 : ramp_u8;
 
 	// initial cache setup: enough with jitter (except pause command)
 	usec = ppar->dot_usec * ppar->wordspace_ratio * 2;

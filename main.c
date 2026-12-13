@@ -27,6 +27,7 @@ struct params par = {
 	.arg2 = NULL,
 
 	.dot_usec = 60000,
+	.ramp_usec = 2500,
 	.jitter = 0,
 	.sent_chars = 0,
 
@@ -72,7 +73,7 @@ int main(int argc, char *argv[])
 	setlocale(LC_CTYPE, "C.UTF-8"); /* UTF-8 locale required */
 
 	while ((ch = getopt(argc, argv,
-			    "i:o:r:c:t:T:v:f:w:d:p:H:W:C:q:nI:J:U:")) != -1) {
+			    "i:o:r:c:t:T:v:f:w:d:p:H:W:C:q:nI:J:U:R:")) != -1) {
 		switch (ch) {
 		case 'i': par.infile = optarg; break;
 		case 'o': par.outfile = optarg; break;
@@ -104,6 +105,7 @@ int main(int argc, char *argv[])
 				charspace_ms = d;
 			}
 			break;
+		case 'R': par.ramp_usec = get_value(optarg) * 1000; break;
 		}
 	}
 

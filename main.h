@@ -24,6 +24,7 @@ struct params {
 	void *arg2;		// wave type
 
 	int64_t dot_usec;
+	int64_t ramp_usec;
 	double jitter;
 	int sent_chars;
 
