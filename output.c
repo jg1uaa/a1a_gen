@@ -22,6 +22,7 @@ static FILE *fp;
 struct tone_cache {
 	int64_t usec;
 	void *buf;
+	void *alt_buf;
 };
 
 enum tcache_index {
@@ -52,13 +53,15 @@ static void init_tone_cache(void)
 	memset(tcache, 0, sizeof(tcache));
 }
 
-static void add_tone_cache(bool on, int64_t usec, void *buf)
+static void add_tone_cache(bool on, int64_t usec, void *buf, void *alt_buf)
 {
 	struct tone_cache *t = &tcache[on ? TCACHE_ON : TCACHE_OFF];
 
 	free(t->buf);
+	free(t->alt_buf);
 	t->usec = usec;
 	t->buf = buf;
+	t->alt_buf = alt_buf;
 }
 
 static void *find_tone_cache(bool on, int64_t usec, int64_t *bufsize, int64_t *samples)
@@ -69,15 +72,18 @@ static void *find_tone_cache(bool on, int64_t usec, int64_t *bufsize, int64_t *s
 		return NULL; // need to reconstruct cache
 
 	calc_bufsize(usec, samples, bufsize);
-	return t->buf;
+	memcpy(t->alt_buf, t->buf, *bufsize);
+	return t->alt_buf;
 }
 
 static void free_tone_cache(void)
 {
 	int i;
 
-	for (i = 0; i < TCACHE_SIZE; i++)
+	for (i = 0; i < TCACHE_SIZE; i++) {
 		free(tcache[i].buf);
+		free(tcache[i].alt_buf);
+	}
 
 	init_tone_cache();
 }
@@ -130,16 +136,17 @@ static void *fill_s16(void *buf, short sample)
 	return p;
 }
 
-static void *alloc_tone(bool on, int64_t usec, int64_t *bufsize, int64_t *samples)
+static void alloc_tone(bool on, int64_t usec, int64_t *bufsize, int64_t *samples, void **buf, void **alt_buf)
 {
 	int64_t i;
 	double t;
 	short s;
-	void *buf, *p;
+	void *p;
 
 	calc_bufsize(usec, samples, bufsize);
 
-	if ((buf = p = malloc(*bufsize)) == NULL)
+	if ((*buf = p = malloc(*bufsize)) == NULL ||
+	    (*alt_buf = malloc(*bufsize)) == NULL)
 		abort();
 
 	for (i = 0; i < *samples; i++) {
@@ -156,18 +163,18 @@ static void *alloc_tone(bool on, int64_t usec, int64_t *bufsize, int64_t *sample
 
 		p = (*fill)(p, s);
 	}
-
-	return buf;
 }
 
 static void play_tone(bool on, int64_t usec)
 {
 	int64_t bufsize, samples;
-	void *buf;
+	void *buf, *alt_buf;
 
 	if ((buf = find_tone_cache(on, usec, &bufsize, &samples)) == NULL) {
-		buf = alloc_tone(on, usec, &bufsize, &samples);
-		add_tone_cache(on, usec, buf);
+		alloc_tone(on, usec, &bufsize, &samples, &buf, &alt_buf);
+		add_tone_cache(on, usec, buf, alt_buf);
+		memcpy(alt_buf, buf, bufsize);
+		buf = alt_buf;
 	}
 
 	fwrite(buf, bufsize, 1, fp);
@@ -178,6 +185,7 @@ int output_init(struct params *par)
 {
 	enum wave_type w;
 	int64_t usec, bufsize, samples;
+	void *buf, *alt_buf;
 
 	if (par == NULL) {
 		free_tone_cache();
@@ -228,11 +236,11 @@ int output_init(struct params *par)
 
 	// initial cache setup: enough with jitter (except pause command)
 	usec = ppar->dot_usec * ppar->wordspace_ratio * 2;
-	add_tone_cache(false, usec,
-		       alloc_tone(false, usec, &bufsize, &samples));
+	alloc_tone(false, usec, &bufsize, &samples, &buf, &alt_buf);
+	add_tone_cache(false, usec, buf, alt_buf);
 	usec = ppar->dot_usec * ppar->dah_ratio * 2;
-	add_tone_cache(true, usec,
-		       alloc_tone(true, usec, &bufsize, &samples));
+	alloc_tone(true, usec, &bufsize, &samples, &buf, &alt_buf);
+	add_tone_cache(true, usec, buf, alt_buf);
 
 	return 0;
 }
