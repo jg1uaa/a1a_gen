@@ -115,7 +115,7 @@ int main(int argc, char *argv[])
 	if (par.infile == NULL || par.outfile == NULL ||
 	    par.sample_freq < 8000 || par.channels < 1 || par.channels > 2 ||
 	    par.tone1_freq < 1 || par.tone2_freq < 0 || par.volume < 0 ||
-	    par.dot_usec < 1000 || par.dah_ratio < 1 ||
+	    par.dot_usec < 1000 || par.dah_ratio < 1 || par.ramp_usec < 0 ||
 	    par.wordspace_ratio < 1 || par.charspace_ratio < 1 ||
 	    par.jitter < 0.0 || par.jitter >= 0.251 /* DBL_EPSILON */) {
 		fprintf(stderr,
