@@ -25,7 +25,6 @@ struct params {
 
 	int64_t dot_usec;
 	int64_t ramp_usec;
-	double jitter;
 	int sent_chars;
 
 	double dah_ratio;

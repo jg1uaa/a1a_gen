@@ -292,7 +292,7 @@ int output_init(struct params *par)
 	fill = format_16bit ? fill_s16 : fill_u8;
 	ramp = format_16bit ? ramp_s16 : ramp_u8;
 
-	// initial cache setup: enough with jitter (except pause command)
+	// initial cache setup
 	usec = ppar->dot_usec * ppar->wordspace_ratio * 2;
 	alloc_tone(false, usec, &bufsize, &samples, &buf, &alt_buf);
 	add_tone_cache(false, usec, buf, alt_buf);
