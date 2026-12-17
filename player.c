@@ -6,7 +6,6 @@
 #include <string.h>
 #include "player.h"
 #include "table.h"
-#include "rng.h"
 
 static struct params *ppar;
 
@@ -83,6 +82,13 @@ static int parse_command(wchar_t *ptr, int len)
 	return -1;
 }
 
+static int64_t calc_charspace_usec(void)
+{
+	return ppar->charspace_ratio ?
+		(ppar->dot_usec * ppar->charspace_ratio) :
+		ppar->charspace_usec;
+}
+
 static void play_char(const char *code)
 {
 	int i, code_len = strlen(code);
@@ -98,8 +104,7 @@ static void play_char(const char *code)
 			break;
 		case ' ':
 			if (!char_space_is_disabled)
-				(*ppar->outfunc)(false, ppar->dot_usec *
-						 ppar->charspace_ratio);
+				(*ppar->outfunc)(false, calc_charspace_usec());
 			continue;
 		}
 
@@ -169,9 +174,10 @@ static void play_line(wchar_t *buf)
 					 ppar->wordspace_ratio);
 		} else {
 			if (!space_sent) {
-				(*ppar->outfunc)(false, ppar->dot_usec *
-						 (char_space_is_disabled ?
-						  1 : ppar->charspace_ratio));
+				(*ppar->outfunc)(false,
+						 char_space_is_disabled ?
+						 ppar->dot_usec :
+						 calc_charspace_usec());
 				char_space_is_disabled =
 					disable_char_space;
 			}

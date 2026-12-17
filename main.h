@@ -30,6 +30,7 @@ struct params {
 	double dah_ratio;
 	double wordspace_ratio;
 	double charspace_ratio;
+	int64_t charspace_usec;
 
 	bool ignore_crlf;
 	wchar_t ignore_char[IGNORE_CHARS + 1];

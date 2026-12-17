@@ -33,6 +33,7 @@ struct params par = {
 	.dah_ratio = 3,
 	.wordspace_ratio = 6,
 	.charspace_ratio = 3,
+	.charspace_usec = 0,
 
 	.ignore_crlf = false,
 	.ignore_char = L"",
@@ -65,7 +66,7 @@ int main(int argc, char *argv[])
 {
 	int ch;
 	size_t n;
-	double d, charspace_ms;
+	double d;
 	int quiet = -1;
 
 	initialize_random_generator();
@@ -90,7 +91,10 @@ int main(int argc, char *argv[])
 			break;
 		case 'H': par.dah_ratio = get_value(optarg); break;
 		case 'W': par.wordspace_ratio = get_value(optarg); break;
-		case 'C': par.charspace_ratio = get_value(optarg); break;
+		case 'C':
+			par.charspace_ratio = get_value(optarg);
+			par.charspace_usec = 0;
+			break;
 		case 'q': quiet = atoi(optarg); break;
 		case 'n': par.ignore_crlf = true; break;
 		case 'I':
@@ -98,23 +102,19 @@ int main(int argc, char *argv[])
 			par.ignore_char[(n == (size_t)-1) ? 0 : n] = L'\0';
 			break;
 		case 'U':
-			if ((d = get_value(optarg)) > 0) {
-				par.charspace_ratio = 0;
-				charspace_ms = d;
-			}
+			par.charspace_ratio = 0;
+			par.charspace_usec = get_value(optarg) * 1000;
 			break;
 		case 'R': par.ramp_usec = get_value(optarg) * 1000; break;
 		}
 	}
 
-	if (par.charspace_ratio == 0 && par.dot_usec)
-		par.charspace_ratio = (charspace_ms * 1000) / par.dot_usec;
-
 	if (par.infile == NULL || par.outfile == NULL ||
 	    par.sample_freq < 8000 || par.channels < 1 || par.channels > 2 ||
 	    par.tone1_freq < 1 || par.tone2_freq < 0 || par.volume < 0 ||
 	    par.dot_usec < 1000 || par.dah_ratio < 1 || par.ramp_usec < 0 ||
-	    par.wordspace_ratio < 1 || par.charspace_ratio < 1) {
+	    par.wordspace_ratio < 1 ||
+	    (par.charspace_ratio < 1 && par.charspace_usec < 1)) {
 		fprintf(stderr,
 			"usage: %s -i [infile] -o [outfile] "
 			"-d [dot_msec] -p [paris_wpm]\n",
@@ -136,7 +136,8 @@ int main(int argc, char *argv[])
 			par.dot_usec / 1000.0, 1200000.0 / par.dot_usec);
 		fprintf(stderr, "dah %.2f wordspace %.2f charspace %.2f\n",
 			par.dah_ratio, par.wordspace_ratio,
-			par.charspace_ratio);
+			par.charspace_ratio ? par.charspace_ratio :
+			((double)par.charspace_usec / par.dot_usec));
 		/*FALLTHROUGH*/
 	case 1:
 	case 0:
