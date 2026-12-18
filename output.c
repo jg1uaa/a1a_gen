@@ -19,6 +19,9 @@ static bool format_bigendian;
 static bool format_16bit;
 static int64_t samples_counter;
 static FILE *fp;
+static double current_tone1_freq;
+static double current_tone2_freq;
+static double current_volume;
 
 struct tone_cache {
 	int64_t usec;
@@ -52,6 +55,16 @@ static void calc_bufsize(int64_t usec, int64_t *samples, int64_t *bufsize)
 static void init_tone_cache(void)
 {
 	memset(tcache, 0, sizeof(tcache));
+	current_tone1_freq = ppar->tone1_freq;
+	current_tone2_freq = ppar->tone2_freq;
+	current_volume = ppar->volume;
+}
+
+static bool tone_cache_needs_invalidate(void)
+{
+	return (current_tone1_freq != ppar->tone1_freq) ||
+		(current_tone2_freq != ppar->tone2_freq) ||
+		(current_volume != ppar->volume);
 }
 
 static void add_tone_cache(bool on, int64_t usec, void *buf, void *alt_buf)
@@ -223,6 +236,9 @@ static void play_tone(bool on, int64_t usec)
 {
 	int64_t bufsize, samples;
 	void *buf, *alt_buf;
+
+	if (tone_cache_needs_invalidate())
+		free_tone_cache();
 
 	if ((buf = find_tone_cache(on, usec, &bufsize, &samples)) == NULL) {
 		alloc_tone(on, usec, &bufsize, &samples, &buf, &alt_buf);
