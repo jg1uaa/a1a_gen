@@ -20,8 +20,8 @@ struct params {
 	double tone1_freq;
 	double tone2_freq;
 	double volume;
-	void *arg1;		// data format
-	void *arg2;		// wave type
+	void *arg;
+	int tone_index;
 
 	int64_t dot_usec;
 	int64_t ramp_usec;

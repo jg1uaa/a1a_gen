@@ -5,3 +5,4 @@
 
 int output_init(struct params *);
 double output_sec(void);
+int output_tone_index(char *) __attribute__((weak));

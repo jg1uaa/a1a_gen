@@ -22,6 +22,7 @@ static FILE *fp;
 static double current_tone1_freq;
 static double current_tone2_freq;
 static double current_volume;
+static int current_tone_index;
 
 struct tone_cache {
 	int64_t usec;
@@ -55,16 +56,14 @@ static void calc_bufsize(int64_t usec, int64_t *samples, int64_t *bufsize)
 static void init_tone_cache(void)
 {
 	memset(tcache, 0, sizeof(tcache));
-	current_tone1_freq = ppar->tone1_freq;
-	current_tone2_freq = ppar->tone2_freq;
-	current_volume = ppar->volume;
 }
 
 static bool tone_cache_needs_invalidate(void)
 {
 	return (current_tone1_freq != ppar->tone1_freq) ||
 		(current_tone2_freq != ppar->tone2_freq) ||
-		(current_volume != ppar->volume);
+		(current_volume != ppar->volume) ||
+		(current_tone_index != ppar->tone_index);
 }
 
 static void add_tone_cache(bool on, int64_t usec, void *buf, void *alt_buf)
@@ -232,13 +231,30 @@ static void add_ramp(void *buf, int64_t bufsize, int64_t samples)
 	}
 }
 
+static void setup_tone(void)
+{
+	current_tone1_freq = ppar->tone1_freq;
+	current_tone2_freq = ppar->tone2_freq;
+	current_volume = ppar->volume;
+
+	switch (current_tone_index = ppar->tone_index) {
+	case WAVE_SINE: wave = wave_sine; break;
+	case WAVE_SQUARE: wave = wave_square; break;
+	case WAVE_SAW: wave = wave_saw; break;
+	case WAVE_TRIANGLE: wave = wave_triangle; break;
+	default: break;
+	}
+}
+
 static void play_tone(bool on, int64_t usec)
 {
 	int64_t bufsize, samples;
 	void *buf, *alt_buf;
 
-	if (tone_cache_needs_invalidate())
+	if (tone_cache_needs_invalidate()) {
 		free_tone_cache();
+		setup_tone();
+	}
 
 	if ((buf = find_tone_cache(on, usec, &bufsize, &samples)) == NULL) {
 		alloc_tone(on, usec, &bufsize, &samples, &buf, &alt_buf);
@@ -256,7 +272,6 @@ static void play_tone(bool on, int64_t usec)
 
 int output_init(struct params *par)
 {
-	enum wave_type w;
 	int64_t usec, bufsize, samples;
 	void *buf, *alt_buf;
 
@@ -273,6 +288,7 @@ int output_init(struct params *par)
 	format_bigendian = false;
 	wave = wave_sine;
 	init_tone_cache();
+	setup_tone();
 
 	fp = strcmp("-", ppar->outfile) ? fopen(ppar->outfile, "w") : stdout;
 	if (fp == NULL) {
@@ -280,29 +296,11 @@ int output_init(struct params *par)
 		return -1;
 	}
 
-	if (ppar->arg1 != NULL) {
-		if (!strcmp("u8", ppar->arg1))
+	if (ppar->arg != NULL) {
+		if (!strcmp("u8", ppar->arg))
 			format_16bit = format_bigendian = false;
-		else if (!strcmp("s16be", ppar->arg1))
+		else if (!strcmp("s16be", ppar->arg))
 			format_16bit = format_bigendian = true;
-	}
-
-	if (ppar->arg2 != NULL) {
-		if (!strcmp("sine", ppar->arg2)) w = WAVE_SINE;
-		else if (!strcmp("square", ppar->arg2)) w = WAVE_SQUARE;
-		else if (!strcmp("saw", ppar->arg2)) w = WAVE_SAW;
-		else if (!strcmp("triangle", ppar->arg2)) w = WAVE_TRIANGLE;
-		else if (!strcmp("random", ppar->arg2))
-			w = random_value_int(WAVE_SINE, WAVE_TRIANGLE);
-		else w = WAVE_INVALID;
-
-		switch (w) {
-		case WAVE_SINE: wave = wave_sine; break;
-		case WAVE_SQUARE: wave = wave_square; break;
-		case WAVE_SAW: wave = wave_saw; break;
-		case WAVE_TRIANGLE: wave = wave_triangle; break;
-		default: break;
-		}
 	}
 
 	fill = format_16bit ? fill_s16 : fill_u8;
@@ -322,4 +320,19 @@ int output_init(struct params *par)
 double output_sec(void)
 {
 	return (double)samples_counter / ppar->sample_freq;
+}
+
+int output_tone_index(char *arg)
+{
+	enum wave_type w;
+
+	if (!strcmp("sine", arg)) w = WAVE_SINE;
+	else if (!strcmp("square", arg)) w = WAVE_SQUARE;
+	else if (!strcmp("saw", arg)) w = WAVE_SAW;
+	else if (!strcmp("triangle", arg)) w = WAVE_TRIANGLE;
+	else if (!strcmp("random", arg))
+		w = random_value_int(WAVE_SINE, WAVE_TRIANGLE);
+	else w = WAVE_INVALID;
+
+	return w;
 }

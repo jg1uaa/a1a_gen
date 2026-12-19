@@ -23,8 +23,8 @@ struct params par = {
 	.tone1_freq = 600,
 	.tone2_freq = 0,
 	.volume = 0.8,
-	.arg1 = NULL,
-	.arg2 = NULL,
+	.arg = NULL,
+	.tone_index = 0,
 
 	.dot_usec = 60000,
 	.ramp_usec = 2500,
@@ -82,8 +82,11 @@ int main(int argc, char *argv[])
 		case 't': par.tone1_freq = get_value(optarg); break;
 		case 'T': par.tone2_freq = get_value(optarg); break;
 		case 'v': par.volume = get_value(optarg); break;
-		case 'f': par.arg1 = optarg; break;
-		case 'w': par.arg2 = optarg; break;
+		case 'f': par.arg = optarg; break;
+		case 'w':
+			par.tone_index = (output_tone_index != NULL) ?
+				output_tone_index(optarg) : 0;
+			break;
 		case 'd': par.dot_usec = get_value(optarg) * 1000; break;
 		case 'p':
 			if ((d = get_value(optarg)) > 0)
