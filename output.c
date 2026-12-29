@@ -59,17 +59,21 @@ struct format_funcs {
 
 static void *fill_u8(void *, double);
 static void *fill_s16(void *, double);
+static void *fill_f32(void *, double);
 static void *ramp_u8(void *, double);
 static void *ramp_s16(void *, double);
+static void *ramp_f32(void *, double);
 
 enum output_format {
 	FORMAT_U8,
 	FORMAT_S16,
+	FORMAT_F32,
 };
 
 static const struct format_funcs format[] = {
 	[FORMAT_U8] = {fill_u8, ramp_u8, sizeof(uint8_t)},
 	[FORMAT_S16] = {fill_s16, ramp_s16, sizeof(short)},
+	[FORMAT_F32] = {fill_f32, ramp_f32, sizeof(float)},
 };
 
 static void calc_bufsize(int64_t usec, int64_t *samples, int64_t *bufsize)
@@ -178,6 +182,17 @@ static void *fill_s16(void *buf, double sample)
 	return p;
 }
 
+static void *fill_f32(void *buf, double sample)
+{
+	int i;
+	float *p = buf;
+
+	for (i = 0; i < ppar->channels; i++)
+		*p++ = (float)sample;
+
+	return p;
+}
+
 static void alloc_tone(bool on, int64_t usec, int64_t *bufsize, int64_t *samples, void **buf, void **alt_buf)
 {
 	int64_t i;
@@ -232,6 +247,17 @@ static void *ramp_s16(void *buf, double ratio)
 		s *= ratio;
 		*p++ = s;
 	}
+
+	return p;
+}
+
+static void *ramp_f32(void *buf, double ratio)
+{
+	int i;
+	float *p = buf;
+
+	for (i = 0; i < ppar->channels; i++)
+		*p++ *= ratio;
 
 	return p;
 }
@@ -318,6 +344,8 @@ int output_init(struct params *par)
 	if (ppar->arg != NULL) {
 		if (!strcmp("u8", ppar->arg))
 			format_index = FORMAT_U8;
+		else if (!strcmp("f32", ppar->arg))
+			format_index = FORMAT_F32;
 	}
 
 	// initial cache setup
