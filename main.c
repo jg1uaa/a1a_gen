@@ -39,16 +39,25 @@ struct params par = {
 	.ignore_char = L"",
 };
 
+static bool set_sample_freq(int hz)
+{
+	if (hz < 8000 ||
+	    hz <= (par.tone1_freq * 2) ||
+	    hz <= (par.tone2_freq * 2)) return true;
+	par.sample_freq = hz;
+	return false;
+}
+
 bool set_tone1_freq(double hz)
 {
-	if (hz < 1.0) return true;
+	if (hz < 1.0 || par.sample_freq <= (hz * 2)) return true;
 	par.tone1_freq = hz;
 	return false;
 }
 
 bool set_tone2_freq(double hz)
 {
-	if (hz < 0.0) return true;
+	if (hz < 0.0 || par.sample_freq <= (hz * 2)) return true;
 	par.tone2_freq = hz;
 	return false;
 }
@@ -171,7 +180,7 @@ int main(int argc, char *argv[])
 		switch (ch) {
 		case 'i': par.infile = optarg; break;
 		case 'o': par.outfile = optarg; break;
-		case 'r': par.sample_freq = atoi(optarg); break;
+		case 'r': bad |= set_sample_freq(atoi(optarg)); break;
 		case 'c': par.channels = atoi(optarg); break;
 		case 't': bad |= set_tone1_freq(get_value(optarg)); break;
 		case 'T': bad |= set_tone2_freq(get_value(optarg)); break;
@@ -196,7 +205,7 @@ int main(int argc, char *argv[])
 	}
 
 	if (bad || par.infile == NULL || par.outfile == NULL ||
-	    par.sample_freq < 8000 || par.channels < 1 || par.channels > 2) {
+	    par.channels < 1 || par.channels > 2) {
 		fprintf(stderr,
 			"usage: %s -i [infile] -o [outfile] "
 			"-d [dot_msec] -p [paris_wpm]\n",
