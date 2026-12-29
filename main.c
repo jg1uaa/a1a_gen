@@ -39,6 +39,98 @@ struct params par = {
 	.ignore_char = L"",
 };
 
+bool set_tone1_freq(double hz)
+{
+	if (hz < 1.0) return true;
+	par.tone1_freq = hz;
+	return false;
+}
+
+bool set_tone2_freq(double hz)
+{
+	if (hz < 0.0) return true;
+	par.tone2_freq = hz;
+	return false;
+}
+
+bool set_volume(double v)
+{
+	if (v < 0.0) return true;
+	par.volume = v;
+	return false;
+}
+
+bool set_tone_index_by_name(char *arg)
+{
+	par.tone_index =
+		(output_tone_index != NULL) ? output_tone_index(arg) : 0;
+	return false;
+}
+
+bool set_dot_msec(double ms)
+{
+	if (ms < 1.0) return true;
+	par.dot_usec = ms * 1000;
+	return false;
+}
+
+bool set_dot_wpm(double wpm)
+{
+	if (wpm < 1.0 || wpm > 1200.0) return true;
+	par.dot_usec = 1200000 / wpm;
+	return false;
+}
+
+bool set_ramp_msec(double ms)
+{
+	if (ms < 0.0) return true;
+	par.ramp_usec = ms * 1000;
+	return false;
+}
+
+bool set_dah_ratio(double r)
+{
+	if (r < 1.0) return true;
+	par.dah_ratio = r;
+	return false;
+}
+
+bool set_wordspace_ratio(double r)
+{
+	if (r < 1.0) return true;
+	par.wordspace_ratio = r;
+	return false;
+}
+
+bool set_charspace_ratio(double r)
+{
+	if (r < 1.0) return true;
+	par.charspace_ratio = r;
+	par.charspace_usec = 0;
+	return false;
+}
+
+bool set_charspace_msec(double ms)
+{
+	if (ms < 1.0) return true;
+	par.charspace_ratio = 0;
+	par.charspace_usec = ms * 1000;
+	return false;
+}
+
+bool set_ignore_crlf(int ignore)
+{
+	par.ignore_crlf = !!ignore;
+	return false;
+}
+
+bool set_ignore_char(wchar_t *arg)
+{
+	wcsncpy(par.ignore_char, arg, IGNORE_CHARS);
+	par.ignore_char[IGNORE_CHARS] = L'\0';
+	return false;
+}
+
 static void parse_value(char *str, double *v1, double *v2)
 {
 	char *p, *q;
@@ -68,6 +160,8 @@ int main(int argc, char *argv[])
 	size_t n;
 	double d;
 	int quiet = -1;
+	bool bad = false;
+	wchar_t tmp[IGNORE_CHARS + 1];
 
 	initialize_random_generator();
 	setlocale(LC_CTYPE, "C.UTF-8"); /* UTF-8 locale required */
@@ -79,45 +173,30 @@ int main(int argc, char *argv[])
 		case 'o': par.outfile = optarg; break;
 		case 'r': par.sample_freq = atoi(optarg); break;
 		case 'c': par.channels = atoi(optarg); break;
-		case 't': par.tone1_freq = get_value(optarg); break;
-		case 'T': par.tone2_freq = get_value(optarg); break;
-		case 'v': par.volume = get_value(optarg); break;
+		case 't': bad |= set_tone1_freq(get_value(optarg)); break;
+		case 'T': bad |= set_tone2_freq(get_value(optarg)); break;
+		case 'v': bad |= set_volume(get_value(optarg)); break;
 		case 'f': par.arg = optarg; break;
-		case 'w':
-			par.tone_index = (output_tone_index != NULL) ?
-				output_tone_index(optarg) : 0;
-			break;
-		case 'd': par.dot_usec = get_value(optarg) * 1000; break;
-		case 'p':
-			if ((d = get_value(optarg)) > 0)
-				par.dot_usec = 1200000 / d;
-			break;
-		case 'H': par.dah_ratio = get_value(optarg); break;
-		case 'W': par.wordspace_ratio = get_value(optarg); break;
-		case 'C':
-			par.charspace_ratio = get_value(optarg);
-			par.charspace_usec = 0;
-			break;
+		case 'w': bad |= set_tone_index_by_name(optarg); break;
+		case 'd': bad |= set_dot_msec(get_value(optarg)); break;
+		case 'p': bad |= set_dot_wpm(get_value(optarg)); break;
+		case 'H': bad |= set_dah_ratio(get_value(optarg)); break;
+		case 'W': bad |= set_wordspace_ratio(get_value(optarg)); break;
+		case 'C': bad |= set_charspace_ratio(get_value(optarg)); break;
 		case 'q': quiet = atoi(optarg); break;
-		case 'n': par.ignore_crlf = true; break;
+		case 'n': bad |= set_ignore_crlf(1); break;
 		case 'I':
-			n = mbstowcs(par.ignore_char, optarg, IGNORE_CHARS);
-			par.ignore_char[(n == (size_t)-1) ? 0 : n] = L'\0';
+			n = mbstowcs(tmp, optarg, IGNORE_CHARS);
+			tmp[(n == (size_t)-1) ? 0 : n] = L'\0';
+			bad |= set_ignore_char(tmp);
 			break;
-		case 'U':
-			par.charspace_ratio = 0;
-			par.charspace_usec = get_value(optarg) * 1000;
-			break;
-		case 'R': par.ramp_usec = get_value(optarg) * 1000; break;
+		case 'U': bad |= set_charspace_msec(get_value(optarg)); break;
+		case 'R': bad |= set_ramp_msec(get_value(optarg)); break;
 		}
 	}
 
-	if (par.infile == NULL || par.outfile == NULL ||
-	    par.sample_freq < 8000 || par.channels < 1 || par.channels > 2 ||
-	    par.tone1_freq < 1 || par.tone2_freq < 0 || par.volume < 0 ||
-	    par.dot_usec < 1000 || par.dah_ratio < 1 || par.ramp_usec < 0 ||
-	    par.wordspace_ratio < 1 ||
-	    (par.charspace_ratio < 1 && par.charspace_usec < 1)) {
+	if (bad || par.infile == NULL || par.outfile == NULL ||
+	    par.sample_freq < 8000 || par.channels < 1 || par.channels > 2) {
 		fprintf(stderr,
 			"usage: %s -i [infile] -o [outfile] "
 			"-d [dot_msec] -p [paris_wpm]\n",

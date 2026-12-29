@@ -36,4 +36,18 @@ struct params {
 	wchar_t ignore_char[IGNORE_CHARS + 1];
 };
 
+bool set_tone1_freq(double hz);
+bool set_tone2_freq(double hz);
+bool set_volume(double v);
+bool set_tone_index_by_name(char *arg);
+bool set_dot_msec(double ms);
+bool set_dot_wpm(double wpm);
+bool set_ramp_msec(double ms);
+bool set_dah_ratio(double r);
+bool set_wordspace_ratio(double r);
+bool set_charspace_ratio(double r);
+bool set_charspace_msec(double ms);
+bool set_ignore_crlf(int ignore);
+bool set_ignore_char(wchar_t *arg);
+
 #endif
