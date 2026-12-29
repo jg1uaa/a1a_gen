@@ -19,19 +19,19 @@ Note: using both `-d` and `-p` option is prohibited.
 #### OpenBSD (with aucat)
 
 ```
-$ echo "<bt>Hello, world<ar>" | ./a1a_gen -d 50 -i - -o - | aucat -e s16le -i -
+$ echo "<bt>Hello, world<ar>" | ./a1a_gen -d 50 -i - -o - | aucat -e s16 -i -
 ```
 
 #### Linux (with pacat)
 
 ```
-$ echo "<ﾎﾚ>こんにちは、セカイ<ﾗﾀ>" | ./a1a_gen -p 20 -i - -o - | pacat --format=s16le --rate=48000
+$ echo "<ﾎﾚ>こんにちは、セカイ<ﾗﾀ>" | ./a1a_gen -p 20 -i - -o - | pacat --format=s16ne --rate=48000
 ```
 
 #### Linux (with aplay)
 
 ```
-$ echo "<ﾎﾚ>こんにちは、セカイ<ﾗﾀ>" | ./a1a_gen -p 20 -i - -o - | aplay -f dat
+$ echo "<ﾎﾚ>こんにちは、セカイ<ﾗﾀ>" | ./a1a_gen -p 20 -i - -o - | aplay -f S16_NE -r 48000 -c 2
 ```
 
 ## Options

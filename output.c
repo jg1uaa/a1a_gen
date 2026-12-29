@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <endian.h>
 #include <limits.h>
 #include <math.h>
 #include "output.h"
@@ -13,9 +12,8 @@
 static struct params *ppar;
 
 static double (*wave)(int, int);
-static void *(*fill)(void *, short);
+static void *(*fill)(void *, double);
 static void *(*ramp)(void *, double);
-static bool format_bigendian;
 static bool format_16bit;
 static int64_t samples_counter;
 static FILE *fp;
@@ -125,11 +123,13 @@ static double wave_triangle(int pos, int cycle)
 	else return v - 4.0;
 }
 
-static void *fill_u8(void *buf, short sample)
+static void *fill_u8(void *buf, double sample)
 {
 	int i;
-	uint8_t s = (sample >> 8) ^ 0x80;
+	uint8_t s;
 	uint8_t *p = buf;
+
+	s = ((uint8_t)(SCHAR_MAX * sample)) ^ 0x80;
 
 	for (i = 0; i < ppar->channels; i++)
 		*p++ = s;
@@ -137,11 +137,13 @@ static void *fill_u8(void *buf, short sample)
 	return p;
 }
 
-static void *fill_s16(void *buf, short sample)
+static void *fill_s16(void *buf, double sample)
 {
 	int i;
-	short s = format_bigendian ? htobe16(sample) : htole16(sample);
+	short s;
 	short *p = buf;
+
+	s = (short)(SHRT_MAX * sample);
 
 	for (i = 0; i < ppar->channels; i++)
 		*p++ = s;
@@ -153,7 +155,6 @@ static void alloc_tone(bool on, int64_t usec, int64_t *bufsize, int64_t *samples
 {
 	int64_t i;
 	double t;
-	short s;
 	void *p;
 
 	calc_bufsize(usec, samples, bufsize);
@@ -169,12 +170,12 @@ static void alloc_tone(bool on, int64_t usec, int64_t *bufsize, int64_t *samples
 				t += (*wave)(i, ppar->sample_freq / ppar->tone2_freq);
 				t /= 2.0;
 			}
-			s = t * SHRT_MAX * ppar->volume;
+			t *= ppar->volume;
 		} else {
-			s = 0;
+			t = 0;
 		}
 
-		p = (*fill)(p, s);
+		p = (*fill)(p, t);
 	}
 }
 
@@ -200,9 +201,9 @@ static void *ramp_s16(void *buf, double ratio)
 	short *p = buf;
 
 	for (i = 0; i < ppar->channels; i++) {
-		s = format_bigendian ? be16toh(*p) : le16toh(*p);
+		s = *p;
 		s *= ratio;
-		*p++ = format_bigendian ? htobe16(s) : htole16(s);
+		*p++ = s;
 	}
 
 	return p;
@@ -285,7 +286,6 @@ int output_init(struct params *par)
 	ppar->outfunc = play_tone;
 	samples_counter = 0;
 	format_16bit = true;
-	format_bigendian = false;
 	wave = wave_sine;
 	init_tone_cache();
 	setup_tone();
@@ -298,9 +298,7 @@ int output_init(struct params *par)
 
 	if (ppar->arg != NULL) {
 		if (!strcmp("u8", ppar->arg))
-			format_16bit = format_bigendian = false;
-		else if (!strcmp("s16be", ppar->arg))
-			format_16bit = format_bigendian = true;
+			format_16bit = false;
 	}
 
 	fill = format_16bit ? fill_s16 : fill_u8;
