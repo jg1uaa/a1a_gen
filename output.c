@@ -11,7 +11,6 @@
 
 static struct params *ppar;
 
-static double (*wave)(int, int);
 static int format_index;
 static int64_t samples_counter;
 static FILE *fp;
@@ -33,12 +32,23 @@ enum tcache_index {
 };
 static struct tone_cache tcache[TCACHE_SIZE];
 
+static double wave_sine(int, int);
+static double wave_square(int, int);
+static double wave_saw(int, int);
+static double wave_triangle(int, int);
+
 enum wave_type {
-	WAVE_INVALID,
 	WAVE_SINE,
 	WAVE_SQUARE,
 	WAVE_SAW,
 	WAVE_TRIANGLE,
+};
+
+static double (* const wave_func[])(int, int) = {
+	[WAVE_SINE] = wave_sine,
+	[WAVE_SQUARE] = wave_square,
+	[WAVE_SAW] = wave_saw,
+	[WAVE_TRIANGLE] = wave_triangle,
 };
 
 struct format_funcs {
@@ -182,9 +192,9 @@ static void alloc_tone(bool on, int64_t usec, int64_t *bufsize, int64_t *samples
 
 	for (i = 0; i < *samples; i++) {
 		if (on) {
-			t = (*wave)(i, ppar->sample_freq / ppar->tone1_freq);
+			t = (*wave_func[ppar->tone_index])(i, ppar->sample_freq / ppar->tone1_freq);
 			if (ppar->tone2_freq) {
-				t += (*wave)(i, ppar->sample_freq / ppar->tone2_freq);
+				t += (*wave_func[ppar->tone_index])(i, ppar->sample_freq / ppar->tone2_freq);
 				t /= 2.0;
 			}
 			t *= ppar->volume;
@@ -254,14 +264,7 @@ static void setup_tone(void)
 	current_tone1_freq = ppar->tone1_freq;
 	current_tone2_freq = ppar->tone2_freq;
 	current_volume = ppar->volume;
-
-	switch (current_tone_index = ppar->tone_index) {
-	case WAVE_SINE: wave = wave_sine; break;
-	case WAVE_SQUARE: wave = wave_square; break;
-	case WAVE_SAW: wave = wave_saw; break;
-	case WAVE_TRIANGLE: wave = wave_triangle; break;
-	default: break;
-	}
+	current_tone_index = ppar->tone_index;
 }
 
 static void play_tone(bool on, int64_t usec)
@@ -303,7 +306,6 @@ int output_init(struct params *par)
 	ppar->outfunc = play_tone;
 	samples_counter = 0;
 	format_index = FORMAT_S16;
-	wave = wave_sine;
 	init_tone_cache();
 	setup_tone();
 
@@ -344,7 +346,7 @@ int output_tone_index(char *arg)
 	else if (!strcmp("triangle", arg)) w = WAVE_TRIANGLE;
 	else if (!strcmp("random", arg))
 		w = random_value_int(WAVE_SINE, WAVE_TRIANGLE);
-	else w = WAVE_INVALID;
+	else w = WAVE_SINE;
 
 	return w;
 }
