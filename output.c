@@ -264,7 +264,8 @@ static void *ramp_f32(void *buf, double ratio)
 
 static void add_ramp(void *buf, int64_t bufsize, int64_t samples)
 {
-	uint64_t i, ramp_samples, ramp_bufsize;
+	uint64_t i;
+	int64_t ramp_samples, ramp_bufsize;
 	void *p_top, *p_bottom;
 	double r;
 
