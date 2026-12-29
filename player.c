@@ -24,10 +24,36 @@ struct command {
 
 static int cmd_pause(wchar_t *);
 static int cmd_chars(wchar_t *);
+static int cmd_tone1_freq(wchar_t *);
+static int cmd_tone2_freq(wchar_t *);
+static int cmd_volume(wchar_t *);
+static int cmd_tone_index_by_name(wchar_t *);
+static int cmd_dot_msec(wchar_t *);
+static int cmd_dot_wpm(wchar_t *);
+static int cmd_ramp_msec(wchar_t *);
+static int cmd_dah_ratio(wchar_t *);
+static int cmd_wordspace_ratio(wchar_t *);
+static int cmd_charspace_ratio(wchar_t *);
+static int cmd_charspace_msec(wchar_t *);
+static int cmd_ignore_crlf(wchar_t *);
+static int cmd_ignore_char(wchar_t *);
 
 static struct command keywords[] = {
 	{L"pause", cmd_pause, false},
 	{L"chars+", cmd_chars, false},
+	{L"tone", cmd_tone1_freq, false},
+	{L"tone2", cmd_tone2_freq, false},
+	{L"volume", cmd_volume, false},
+	{L"wave", cmd_tone_index_by_name, false},
+	{L"dot_time", cmd_dot_msec, false},
+	{L"wpm", cmd_dot_wpm, false},
+	{L"ramp", cmd_ramp_msec, false},
+	{L"dah", cmd_dah_ratio, false},
+	{L"wordspace", cmd_wordspace_ratio, false},
+	{L"charspace", cmd_charspace_ratio, false},
+	{L"charspace_time", cmd_charspace_msec, false},
+	{L"ignore_crlf", cmd_ignore_crlf, false},
+	{L"ignore_char", cmd_ignore_char, false},
 };
 
 static int cmd_pause(wchar_t *arg)
@@ -51,6 +77,79 @@ static int cmd_chars(wchar_t *arg)
 {
 	ppar->sent_chars += wcstol(arg, NULL, 10);
 	return 0;
+}
+
+static int cmd_tone1_freq(wchar_t *arg)
+{
+	return set_tone1_freq(wcstod(arg, NULL));
+}
+
+static int cmd_tone2_freq(wchar_t *arg)
+{
+	return set_tone2_freq(wcstod(arg, NULL));
+}
+
+static int cmd_volume(wchar_t *arg)
+{
+	return set_volume(wcstod(arg, NULL));
+}
+
+static int cmd_tone_index_by_name(wchar_t *arg)
+{
+	size_t n;
+	char *tmp;
+
+	if ((n = wcstombs(NULL, arg, 0)) == (size_t)-1)
+		return 1;
+
+	tmp = alloca(n + 1);
+	wcstombs(tmp, arg, n + 1);
+	return set_tone_index_by_name(tmp);
+}
+
+static int cmd_dot_msec(wchar_t *arg)
+{
+	return set_dot_msec(wcstod(arg, NULL));
+}
+
+static int cmd_dot_wpm(wchar_t *arg)
+{
+	return set_dot_wpm(wcstod(arg, NULL));
+}
+
+static int cmd_ramp_msec(wchar_t *arg)
+{
+	return set_ramp_msec(wcstod(arg, NULL));
+}
+
+static int cmd_dah_ratio(wchar_t *arg)
+{
+	return set_dah_ratio(wcstod(arg, NULL));
+}
+
+static int cmd_wordspace_ratio(wchar_t *arg)
+{
+	return set_wordspace_ratio(wcstod(arg, NULL));
+}
+
+static int cmd_charspace_ratio(wchar_t *arg)
+{
+	return set_charspace_ratio(wcstod(arg, NULL));
+}
+
+static int cmd_charspace_msec(wchar_t *arg)
+{
+	return set_charspace_msec(wcstod(arg, NULL));
+}
+
+static int cmd_ignore_crlf(wchar_t *arg)
+{
+	return set_ignore_crlf(wcstol(arg, NULL, 10));
+}
+
+static int cmd_ignore_char(wchar_t *arg)
+{
+	return set_ignore_char(arg);
 }
 
 static int parse_command(wchar_t *ptr, int len)
