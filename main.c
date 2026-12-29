@@ -223,12 +223,19 @@ int main(int argc, char *argv[])
 			fprintf(stderr," + %.2f hz", par.tone2_freq);
 		fprintf(stderr, " volume %.2f\n", par.volume);
 
-		fprintf(stderr, "dot %.2f msec (%.2f wpm) ",
+		fprintf(stderr, "dot %.2f ms (%.2f wpm) ",
 			par.dot_usec / 1000.0, 1200000.0 / par.dot_usec);
-		fprintf(stderr, "dah %.2f wordspace %.2f charspace %.2f\n",
-			par.dah_ratio, par.wordspace_ratio,
-			par.charspace_ratio ? par.charspace_ratio :
-			((double)par.charspace_usec / par.dot_usec));
+		fprintf(stderr, "dah %.2f wordspace %.2f ",
+			par.dah_ratio, par.wordspace_ratio);
+		if (par.charspace_usec) {
+			fprintf(stderr, "charspace %.2f (%.2f ms)\n",
+				(double)par.charspace_usec / par.dot_usec,
+				(double)par.charspace_usec / 1000);
+		} else {
+			fprintf(stderr, "charspace %.2f (%.2f ms)\n",
+				par.charspace_ratio,
+				par.dot_usec * par.charspace_ratio / 1000);
+		}
 		/*FALLTHROUGH*/
 	case 1:
 	case 0:
