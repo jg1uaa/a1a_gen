@@ -12,9 +12,7 @@
 static struct params *ppar;
 
 static double (*wave)(int, int);
-static void *(*fill)(void *, double);
-static void *(*ramp)(void *, double);
-static bool format_16bit;
+static int format_index;
 static int64_t samples_counter;
 static FILE *fp;
 static double current_tone1_freq;
@@ -43,12 +41,31 @@ enum wave_type {
 	WAVE_TRIANGLE,
 };
 
-#define bufsize_factor ((format_16bit ? 2 : 1) * ppar->channels)
+struct format_funcs {
+	void *(*fill)(void *, double);
+	void *(*ramp)(void *, double);
+	int bytes;
+};
+
+static void *fill_u8(void *, double);
+static void *fill_s16(void *, double);
+static void *ramp_u8(void *, double);
+static void *ramp_s16(void *, double);
+
+enum output_format {
+	FORMAT_U8,
+	FORMAT_S16,
+};
+
+static const struct format_funcs format[] = {
+	[FORMAT_U8] = {fill_u8, ramp_u8, sizeof(uint8_t)},
+	[FORMAT_S16] = {fill_s16, ramp_s16, sizeof(short)},
+};
 
 static void calc_bufsize(int64_t usec, int64_t *samples, int64_t *bufsize)
 {
 	*samples = (ppar->sample_freq * usec) / 1000000;
-	*bufsize = *samples * bufsize_factor;
+	*bufsize = *samples * ppar->channels * format[format_index].bytes;
 }
 
 static void init_tone_cache(void)
@@ -175,7 +192,7 @@ static void alloc_tone(bool on, int64_t usec, int64_t *bufsize, int64_t *samples
 			t = 0;
 		}
 
-		p = (*fill)(p, t);
+		p = (*format[format_index].fill)(p, t);
 	}
 }
 
@@ -227,8 +244,8 @@ static void add_ramp(void *buf, int64_t bufsize, int64_t samples)
 	for (i = 0; i < ramp_samples; i++) {
 		r = (double)i / ramp_samples;
 		r = (1.0 - cos(M_PI * r)) / 2.0; // raised-cosine
-		p_top = (*ramp)(p_top, r);
-		p_bottom = (*ramp)(p_bottom, 1 - r);
+		p_top = (*format[format_index].ramp)(p_top, r);
+		p_bottom = (*format[format_index].ramp)(p_bottom, 1 - r);
 	}
 }
 
@@ -285,7 +302,7 @@ int output_init(struct params *par)
 	ppar = par;
 	ppar->outfunc = play_tone;
 	samples_counter = 0;
-	format_16bit = true;
+	format_index = FORMAT_S16;
 	wave = wave_sine;
 	init_tone_cache();
 	setup_tone();
@@ -298,11 +315,8 @@ int output_init(struct params *par)
 
 	if (ppar->arg != NULL) {
 		if (!strcmp("u8", ppar->arg))
-			format_16bit = false;
+			format_index = FORMAT_U8;
 	}
-
-	fill = format_16bit ? fill_s16 : fill_u8;
-	ramp = format_16bit ? ramp_s16 : ramp_u8;
 
 	// initial cache setup
 	usec = ppar->dot_usec * ppar->wordspace_ratio * 2;
