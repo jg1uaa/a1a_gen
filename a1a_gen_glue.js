@@ -12,23 +12,14 @@ export class a1a_gen {
     constructor() {
 	this.audioCtx = null;
 	this.activeSources = [];
-	this.nextStartTime = 0;
+	this.baseStartTime = 0;
+	this.scheduledFrames = 0;
     }
 
     /* create WASM instance, pass text to stdin, get audio from stdout */
     async _runGenerator(text, extraArgs, onStdoutChunk, format = 'f32') {
 	const inputBytes = new TextEncoder().encode(text);
 	let inputPos = 0;
-
-	const oubBuf = new Uint8Array(4096);
-	let outPos = 0;
-
-	const flushOut = () => {
-	    if (outPos > 0) {
-		onStdoutChunk(outBuf, subarray(0, outPos));
-		outPos = 0;
-	    }
-	};
 
 	const instance = await invokeA1aGen({
 	    printErr: (errText) => console.warn('[a1a_gen]', errText),
@@ -82,7 +73,8 @@ export class a1a_gen {
 	    await this.audioCtx.resume();
 	}
 
-	this.nextStartTime = this.audioCtx.currentTime + 0.05;
+	this.baseStartTime = this.audioCtx.currentTime + 0.05;
+	this.scheduledFrames = 0;
 	let leftover = new Uint8Array(0);
 
 	await this._runGenerator(text, extraArgs, (incoming) => {
@@ -111,11 +103,14 @@ export class a1a_gen {
 	    this.activeSources = this.activeSources.filter((s) => s !== source);
 	};
 
-	if (this.nextStartTime < this.audioCtx.currentTime) {
-	    this.nextStartTime = this.audioCtx.currentTime + 0.02;
+	let startTime = this.baseStartTime + (this.scheduledFrames / SAMPLE_RATE);
+	if (startTime < this.audioCtx.currentTime) {
+	    this.baseStartTime = this.audioCtx.currentTime + 0.02;
+	    this.scheduledFrames = 0;
+	    startTime = this.baseStartTime;
 	}
-	source.start(this.nextStartTime);
-	this.nextStartTime += audioBuffer.duration;
+	source.start(startTime);
+	this.scheduledFrames += frameCount;
 	this.activeSources.push(source);
     }
 
@@ -146,11 +141,11 @@ export class a1a_gen {
 	    totalBytes += copy.byteLength;
 	}, 's16');
 
-	const header = this._buildFloat32WavHeader(totalBytes);
+	const header = this._buildWavHeader(totalBytes);
 	return new Blob([header, ...chunks], { type: 'audio/wav' });
     }
 
-    _buildFloat32WavHeader(dataSize) {
+    _buildWavHeader(dataSize) {
 	const header = new ArrayBuffer(44);
 	const view = new DataView(header);
 
