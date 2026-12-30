@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>a1a_gen CW Engine Demo</title>
+
+<textarea id="text" rows="6" cols="60">[wpm=12][wave=saw][tone=700][dah=3.0][wordspace=7.0][charspace=3.0]=abcde+ &lt;ホレ&gt;アイウエオ&lt;ラタ&gt;</textarea><br>
+<button id="play">Play</button>
+<button id="stop">Stop</button>
+<button id="download">Save as WAV</button>
+
+<script type="module">
+  import { a1a_gen } from './a1a_gen_glue.js';
+
+  const engine = new a1a_gen();
+  const textArea = document.getElementById('text');
+  const queryParams = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(window.location.hash.slice(1));
+  const initialText = queryParams.get('text') ?? hashParams.get('text');
+
+  if (initialText !== null) {
+      textArea.value = initialText;
+  }
+
+  document.getElementById('play').onclick = () => {
+    engine.play(textArea.value);
+  };
+
+  document.getElementById('stop').onclick = () => {
+    engine.stop();
+  };
+
+  document.getElementById('download').onclick = async () => {
+    const blob = await engine.toWavBlob(textArea.value);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'morse.wav';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  window.addEventListener('hashchange', () => {
+      const updatedText = new URLSearchParams(window.location.hash.slice(1)).get('text');
+      if (updatedText !== null) {
+	  textArea.value = updatedText;
+      }
+  });
+</script>

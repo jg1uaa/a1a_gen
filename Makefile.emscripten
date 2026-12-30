@@ -1,0 +1,29 @@
+TARGET = a1a_gen
+TARGET_JS = $(TARGET).js
+OBJ = table.o player.o output.o rng.o main.o
+CFLAGS = -O2 -Wall
+CXXFLAGS = -O2 -Wall
+LFLAGS = -O2 \
+	-sMODULARIZE=1 \
+	-sEXPORT_ES6=1 \
+	-sINVOKE_RUN=0 \
+	-sEXIT_RUNTIME=1 \
+	-sALLOW_MEMORY_GROWTH=1 \
+	-sEXPORTED_RUNTIME_METHODS=['callMain','FS']
+LDLIBS = 
+CC = emcc
+CXX = em++
+
+all: $(TARGET_JS)
+
+%.o: %.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
+%.o: %.cpp
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(TARGET_JS): $(OBJ)
+	$(CXX) $(LFLAGS) $(OBJ) $(LDLIBS) -o $@
+
+clean:
+	rm -f $(TARGET_JS) $(TARGET).wasm $(OBJ)
